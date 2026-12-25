@@ -10,7 +10,7 @@ set_ref=0
 }
 
 case $BLOCK_BUTTON in
-	$CLICK_LEFT) setsid -f "$TERMINAL" -e bmon ;;
+	$CLICK_LEFT) nohup vnstat-client >/dev/null 2>&1 & ;;
 	$CLICK_RIGHT) show_total=$(( 1 - show_total )) ;;
 	$CLICK_MIDDLE) set_ref=1 ;;
 	$(SHIFT $CLICK_MIDDLE)) nohup "$TERMINAL" -e "$EDITOR" "$0" >/dev/null 2>&1 &;;
