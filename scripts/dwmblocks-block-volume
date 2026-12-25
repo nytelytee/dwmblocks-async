@@ -1,0 +1,115 @@
+#!/bin/sh
+
+. dwmblocks-environment
+
+#SINK="alsa_output.pci-0000_00_1f.3.hdmi-stereo"
+SINK="@DEFAULT_AUDIO_SINK@"
+VOLUME_LIMIT=1.5
+
+preset_file="${XDG_CONFIG_HOME:-$HOME/.config}/easyeffects/db/easyeffectsrc"
+
+# blank means we have not read it yet
+preset=""
+# blank means we are not changing it
+new_preset=""
+
+# read the preset from the database, using the cli utility is way too slow for
+# a script that is executed every time you scroll, when changing volume
+# why is easyeffects like this, you just need to read a saved value, why does it take 150 ms
+read_preset() {
+	read_preset__preset_line="$(grep "lastLoadedOutputPreset" "$preset_file")"
+	preset="${read_preset__preset_line#lastLoadedOutputPreset=}"
+}
+
+# EasyEffects only saves its save values periodically, every 5-10 seconds or so, i am not sure
+# this could make future invocations of the script give an outdated value after we have
+# changed the preset; therefore, we can just update the database manually, while easyeffects
+# catches up
+# i mean.......... how bad could this be, what could even happen if we attempt to write the file while
+# EasyEffects is already writing it... lol
+write_preset() {
+	sed -i -e "s/lastLoadedOutputPreset=.*/lastLoadedOutputPreset=$new_preset/" "$preset_file"
+}
+
+# swap between speakers and headphones, preserving mono state
+# load the preset into easyeffects and overwrite the database file
+swap_preset () {
+	if pidof easyeffects >/dev/null; then
+		read_preset
+		[ "$preset" = "${preset#Headphones}" ] && new_preset='Headphones' || new_preset='Speakers'
+		[ "$preset" = "${preset%Mono}" ] || new_preset="${new_preset}Mono"
+		easyeffects -l "$new_preset"
+		preset="$new_preset"
+		write_preset
+	else
+		notify-send "Error" "EasyEffects is not running."
+	fi
+}
+
+# swap between mono and stereo, preserving headphones/speakers state;
+# load the preset into easyeffects and overwrite the database file
+swap_mono_state () {
+	if pidof easyeffects >/dev/null; then
+		read_preset
+		[ "$preset" = "${preset%Mono}" ] && new_preset="${preset}Mono" || new_preset="${preset%Mono}"
+		easyeffects -l "$new_preset"
+		preset="$new_preset"
+		write_preset
+	else
+		notify-send "Error" "EasyEffects is not running."
+	fi
+}
+
+vol="$(wpctl get-volume "$SINK" | awk '{printf "%.0f", $2 * 100}')"
+
+# if changing volume, step changes by how much; holding shift allows you to change the volume faster
+step=1
+case $BLOCK_BUTTON in
+	$(SHIFT $SCROLL_DOWN) ) step=5; BLOCK_BUTTON=$SCROLL_DOWN ;;
+	$(SHIFT $SCROLL_UP)   ) step=5; BLOCK_BUTTON=$SCROLL_UP ;;
+	$(SHIFT $SCROLL_LEFT) ) step=5; BLOCK_BUTTON=$SCROLL_LEFT ;;
+	$(SHIFT $SCROLL_RIGHT)) step=5; BLOCK_BUTTON=$SCROLL_RIGHT ;;
+esac
+
+new_volume_up="$(($((vol + step)) / step * step))"
+new_volume_down="$(($((vol - step)) / step * step))"
+[ "$new_volume_down" -lt 0 ] && new_volume_down=0
+
+case $BLOCK_BUTTON in
+	# open pulsemixer
+	$CLICK_LEFT           ) nohup pwvucontrol >/dev/null 2>&1 & ;;
+	# mute
+	$CLICK_MIDDLE         ) wpctl set-mute "$SINK" toggle;;
+	# increase/decrease volume by step
+	$SCROLL_UP            ) wpctl set-volume -l "$VOLUME_LIMIT" "$SINK" "$new_volume_up%" ;;
+	$SCROLL_DOWN          ) wpctl set-volume -l "$VOLUME_LIMIT" "$SINK" "$new_volume_down%" ;;
+	# same as above, but allow going over $VOLUME_LIMIT
+	$SCROLL_RIGHT         ) wpctl set-volume "$SINK" "$new_volume_up%" ;;
+	$SCROLL_LEFT          ) wpctl set-volume "$SINK" "$new_volume_down%" ;;
+	# control the EasyEffects preset
+	$CLICK_RIGHT          ) swap_preset;;
+	$(SHIFT $CLICK_RIGHT) ) swap_mono_state;;
+	# edit this script
+	$(SHIFT $CLICK_MIDDLE)) nohup "$TERMINAL" -e "$EDITOR" "$0" >/dev/null 2>&1 & ;;
+esac
+
+wpctl get-volume "$SINK" | grep -q '\[MUTED\]' && echo 🔇 && exit
+vol="$(wpctl get-volume "$SINK" | awk '{printf "%.0f", $2 * 100}')"
+
+# read the preset only if we did not attempt to modify it already
+# if we attempted to modify it, then we have already read the file,
+# thus the preset isn't blank and we don't need to read it again
+[ "$preset" = "" ] && read_preset
+
+case $preset in
+	Headphones    ) preset_display='🎧'  ;;
+	HeadphonesMono) preset_display='🎧🖇';;
+	Speakers      ) preset_display='📻'  ;;
+	SpeakersMono  ) preset_display='📻🖇';;
+esac
+
+[ "$vol" -ge "67" ] &&                        icon="🔊"
+[ "$vol" -lt "67" ] && [ "$vol" -gt "33" ] && icon="🔉"
+[ "$vol" -le "33" ] &&                        icon="🔈"
+
+echo "$preset_display:$icon$vol%"

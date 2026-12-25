@@ -1,0 +1,55 @@
+#!/bin/sh
+
+. dwmblocks-environment
+current_mode_file="${XDG_STATE_HOME:-$HOME/.local/state}/current_screenlock_mode"
+
+read -r mode < "$current_mode_file" 2>/dev/null
+case $mode in
+	caffeine|blank|lock|suspend) ;;
+	*)
+		# default
+		mode="blank";
+		# only write once, if we are scrolling, it will be written later anyway
+		if [ "$BLOCK_BUTTON" != "$SCROLL_DOWN" ] && [ "$BLOCK_BUTTON" != "$SCROLL_UP" ]; then
+			printf '%s\n' "$mode" > "$current_mode_file"
+		fi
+	;;
+esac
+
+case "$mode" in
+	caffeine) prev_mode=suspend;  next_mode=blank    ;;
+	   blank) prev_mode=caffeine; next_mode=lock     ;;
+	    lock) prev_mode=blank;    next_mode=suspend  ;;
+	 suspend) prev_mode=lock;     next_mode=caffeine ;;
+esac
+
+case $BLOCK_BUTTON in
+	$SCROLL_DOWN)
+		echo "$next_mode" > "$current_mode_file"
+		mode="$next_mode"
+	;;
+	$SCROLL_UP)
+		echo "$prev_mode" > "$current_mode_file"
+		mode="$prev_mode"
+	;;
+	$(SUPER $CLICK_LEFT))
+		dwmc ungrabkeyboard
+		screenlock
+		dwmc regrabkeyboard
+	;;
+	$(SUPER $CLICK_RIGHT))
+		dwmc ungrabkeyboard
+		screenlock -- loginctl hybrid-sleep
+		dwmc regrabkeyboard
+	;;
+	$(SHIFT $CLICK_MIDDLE))
+		nohup "$TERMINAL" -e "$EDITOR" "$0" >/dev/null 2>&1 &
+	;;
+esac
+
+case $mode in
+	caffeine) printf "☕" ;;
+	   blank) printf "🌑" ;;
+	    lock) printf "🔒" ;;
+	 suspend) printf "💤" ;;
+esac

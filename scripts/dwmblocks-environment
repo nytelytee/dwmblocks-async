@@ -1,0 +1,49 @@
+#!/bin/sh
+
+SHIFT() {
+	for result; do :; done
+	[ "$#" -gt 1 ] && {
+		func=$1
+		shift
+		result=$($func $@)
+	}
+	echo $(($result + 10));
+}
+
+CONTROL() {
+	for result; do :; done
+	[ "$#" -gt 1 ] && {
+		func=$1
+		shift
+		result=$($func $@)
+	}
+	echo $(($result + 20));
+}
+
+ALT() {
+	for result; do :; done
+	[ "$#" -gt 1 ] && {
+		func=$1
+		shift
+		result=$($func $@)
+	}
+	echo $(($result + 40));
+}
+
+SUPER() {
+	for result; do :; done
+	[ "$#" -gt 1 ] && {
+		func=$1
+		shift
+		result=$($func $@)
+	}
+	echo $(($result + 80));
+}
+
+CLICK_LEFT="1"
+CLICK_MIDDLE="2"
+CLICK_RIGHT="3"
+SCROLL_UP="4"
+SCROLL_DOWN="5"
+SCROLL_LEFT="6"
+SCROLL_RIGHT="7"

@@ -1,0 +1,45 @@
+#!/bin/sh
+
+. dwmblocks-environment
+
+show_total=0
+set_ref=0
+[ -f "$XDG_RUNTIME_HOME/nettrafinfo" ] && {
+	show_total="$(cat "$XDG_RUNTIME_HOME/nettrafinfo" | cut -d' ' -f1)";
+	status="$(cat "$XDG_RUNTIME_HOME/nettrafinfo" | cut -d' ' -f2)"
+}
+
+case $BLOCK_BUTTON in
+	$CLICK_LEFT) setsid -f "$TERMINAL" -e bmon ;;
+	$CLICK_RIGHT) show_total=$(( 1 - show_total )) ;;
+	$CLICK_MIDDLE) set_ref=1 ;;
+	$(SHIFT $CLICK_MIDDLE)) nohup "$TERMINAL" -e "$EDITOR" "$0" >/dev/null 2>&1 &;;
+esac
+
+update() {
+	sum=0
+	for arg; do
+		read -r i < "$arg"
+		sum=$(( sum + i ))
+	done
+	cache_file=${XDG_CACHE_HOME:-$HOME/.cache}/${1##*/}
+	ref_file=${XDG_CACHE_HOME:-$HOME/.cache}/${1##*/}_ref
+	[ -f "$cache_file" ] && read -r old < "$cache_file" || old=0
+	[ -f "$ref_file" ] && read -r ref < "$ref_file" || ref=$sum
+	[ "$set_ref" = 1 ] || [ "$ref" -gt "$sum" ] && printf %d\\n "$sum" > "$ref_file" && ref="$sum"
+	[ "$old" -gt "$sum" ] && printf %d\\n "$sum" > "$cache_file" && old=0
+	printf %d\\n "$sum" > "$cache_file"
+	[ "$show_total" = 1 ] && printf %d\\n $(( sum - ref )) || printf %d\\n $(( sum - old ))
+}
+
+rx=$(update /sys/class/net/[ewu]*/statistics/rx_bytes)
+tx=$(update /sys/class/net/[ewu]*/statistics/tx_bytes)
+[ "$rx" -lt 0 ] && rx=0
+[ "$tx" -lt 0 ] && tx=0
+[ "$tx" -ne "0" ] || [ "$rx" -ne "0" ] && status="🌐" || {
+	ping -s 1 -c 1 -w 1 -- 1.1.1.1 >/dev/null 2>&1 && status="🌐" || status="🚫"
+}
+echo "$show_total $status" > "$XDG_RUNTIME_HOME/nettrafinfo"
+[ "$show_total" = 0 ] && arrow_r="🔻" || arrow_r="⏬"
+[ "$show_total" = 0 ] && arrow_t="🔺" || arrow_t="⏫"
+printf "$status $arrow_r%4sB $arrow_t%4sB\\n" $(numfmt --to=iec $rx) $(numfmt --to=iec $tx)
