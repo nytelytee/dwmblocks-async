@@ -13,8 +13,8 @@ BOX_W=$((BAR_W * 6 + GAP * 5 + 2))
 BOX_H=$((MAX_H + 2))
 
 case $BLOCK_BUTTON in
-	$CLICK_MIDDLE) nohup "$TERMINAL" -e htop >/dev/null 2>&1 &;;
-	$CLICK_RIGHT) notify-send "⚙ CPU load module" "Each bar represents one CPU core";;
+	$CLICK_LEFT)            nohup "$TERMINAL" -e htop >/dev/null 2>&1 &;;
+	$CLICK_RIGHT)           notify-send "⚙ CPU load module" "Each bar represents one CPU core";;
 	$(SHIFT $CLICK_MIDDLE)) nohup "$TERMINAL" -e "$EDITOR" "$0" >/dev/null 2>&1 & ;;
 esac
 

@@ -3,8 +3,8 @@
 . dwmblocks-environment
 
 case $BLOCK_BUTTON in
-	$CLICK_LEFT)            notify-send "🧠 Memory hogs" "$(ps axch -o cmd:15,%mem --sort=-%mem | head)" ;;
-	$CLICK_MIDDLE)          setsid -f "$TERMINAL" -e htop                                                ;;
+	$CLICK_LEFT)            nohup "$TERMINAL" -e htop >/dev/null 2>&1 &                                  ;;
+	$CLICK_MIDDLE)          notify-send "🧠 Memory hogs" "$(ps axch -o cmd:15,%mem --sort=-%mem | head)" ;;
 	$(SHIFT $CLICK_MIDDLE)) nohup "$TERMINAL" -e "$EDITOR" "$0" >/dev/null 2>&1 &                        ;;
 esac
 
