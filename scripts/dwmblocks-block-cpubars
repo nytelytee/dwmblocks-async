@@ -2,7 +2,7 @@
 
 . dwmblocks-environment
 
-cache=/tmp/cpubarscache
+cache="$XDG_RUNTIME_DIR/cpubarscache"
 
 BAR_W=3
 GAP=1
