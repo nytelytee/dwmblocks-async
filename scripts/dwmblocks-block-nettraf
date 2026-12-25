@@ -4,9 +4,9 @@
 
 show_total=0
 set_ref=0
-[ -f "$XDG_RUNTIME_HOME/nettrafinfo" ] && {
-	show_total="$(cat "$XDG_RUNTIME_HOME/nettrafinfo" | cut -d' ' -f1)";
-	status="$(cat "$XDG_RUNTIME_HOME/nettrafinfo" | cut -d' ' -f2)"
+[ -f "$XDG_RUNTIME_DIR/nettrafinfo" ] && {
+	show_total="$(cat "$XDG_RUNTIME_DIR/nettrafinfo" | cut -d' ' -f1)";
+	status="$(cat "$XDG_RUNTIME_DIR/nettrafinfo" | cut -d' ' -f2)"
 }
 
 case $BLOCK_BUTTON in
@@ -39,7 +39,7 @@ tx=$(update /sys/class/net/[ewu]*/statistics/tx_bytes)
 [ "$tx" -ne "0" ] || [ "$rx" -ne "0" ] && status="🌐" || {
 	ping -s 1 -c 1 -w 1 -- 1.1.1.1 >/dev/null 2>&1 && status="🌐" || status="🚫"
 }
-echo "$show_total $status" > "$XDG_RUNTIME_HOME/nettrafinfo"
+echo "$show_total $status" > "$XDG_RUNTIME_DIR/nettrafinfo"
 [ "$show_total" = 0 ] && arrow_r="🔻" || arrow_r="⏬"
 [ "$show_total" = 0 ] && arrow_t="🔺" || arrow_t="⏫"
 printf "$status $arrow_r%4sB $arrow_t%4sB\\n" $(numfmt --to=iec $rx) $(numfmt --to=iec $tx)
