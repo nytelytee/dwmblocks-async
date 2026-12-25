@@ -1,16 +1,14 @@
 #!/bin/sh
 
 . dwmblocks-environment
-
 cache="$XDG_RUNTIME_DIR/cpubarscache"
 
-BAR_W=3
+STATUS_H=23   # height of the dwm bar in pixels
+MARGIN=2      # minimum space above and below the box
 GAP=1
-PITCH=$(($BAR_W + $GAP))
-MAX_H=15
-TOP_PAD=3
-BOX_W=$((BAR_W * 6 + GAP * 5 + 2))
-BOX_H=$((MAX_H + 2))
+
+MAX_W=50
+BOX_W=$((MAX_W + 2))
 
 case $BLOCK_BUTTON in
 	$CLICK_LEFT)            nohup "$TERMINAL" -e htop >/dev/null 2>&1 &;;
@@ -25,49 +23,58 @@ old=$(cat "$cache")
 # Move cursor forward 2px because otherwise the box touches the emoji, which doesn't look very good
 printf '⚙^v^^f2^'
 
+NCORES=$(echo "$stats" | wc -l)
+INNER_H=$((STATUS_H - 2 * MARGIN - 2))
+
+PITCH=$(((INNER_H + GAP) / NCORES))
+if [ "$PITCH" -lt 2 ]; then
+	GAP=0
+	PITCH=$((INNER_H / NCORES))
+	[ "$PITCH" -lt 1 ] && PITCH=1
+fi
+BAR_H=$((PITCH - GAP))
+
+BOX_H=$((NCORES * PITCH - GAP + 2))
+TOP_PAD=$(((STATUS_H - BOX_H) / 2 + 1))
+
 # Top border
 printf '^r0,%d,%d,1^' $((TOP_PAD - 1)) $BOX_W
 # Bottom border
-printf '^r0,%d,%d,1^' $((TOP_PAD + MAX_H)) $BOX_W
+printf '^r0,%d,%d,1^' $((TOP_PAD + BOX_H - 2)) $BOX_W
 # Left border
 printf '^r0,%d,1,%d^' $((TOP_PAD - 1)) $BOX_H
 # Move cursor past left border
 printf '^f1^'
 
-echo "$stats" | while read -r row; do
-	id=${row%% *}
-	rest=${row#* }
-	total=${rest%% *}
-	idle=${rest##* }
-
-	result=$(echo "$old" | awk -v maxh="$MAX_H" '{
-		if ($1 == id && total != $2) {
+y=$TOP_PAD
+echo "$stats" | while read -r id total idle; do
+	result=$(echo "$old" | awk -v maxw="$MAX_W" -v id="$id" -v total="$total" -v idle="$idle" '
+		$1 == id && total != $2 {
 			pct = (1 - (idle - $3) / (total - $2)) * 100
-			h = int(pct / 100 * maxh + 0.5)
-			if (h < 0) h = 0
-			if (h > maxh) h = maxh
+			w = int(pct / 100 * maxw + 0.5)
+			if (w < 0) w = 0
+			if (w > maxw) w = maxw
 			band = int(pct / 33.34)
 			if (band > 2) band = 2
-			printf "%d %d", h, band
-		}
-	}' id="$id" total="$total" idle="$idle")
-	h=${result%% *}
+			printf "%d %d", w, band
+		}')
+	result=${result:-0 0}
+	w=${result%% *}
 	band=${result##* }
-
-	y=$((TOP_PAD + MAX_H - h))
 
 	case $band in
 		0) printf '^c#98C379^';;
 		1) printf '^c#E5C07B^';;
 		2) printf '^c#E06C75^';;
 	esac
-	printf '^r0,%d,%d,%d^^f%d^' "$y" "$BAR_W" "$h" "$PITCH"
+
+	printf '^r0,%d,%d,%d^' "$y" "$w" "$BAR_H"
+	y=$((y + PITCH))
 done
 
 printf '^t^'
 
-# Move cursor back GAPpx to undo the last gap, since the loop is not aware of what the last iteration is
-printf '^f-%d^' "$GAP"
+printf '^f%d^' "$MAX_W"
 
 # Right border
 printf '^r0,%d,1,%d^^f1^' $((TOP_PAD - 1)) $BOX_H
