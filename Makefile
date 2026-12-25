@@ -9,11 +9,19 @@ DEBUG := 0
 VERBOSE := 0
 LIBS := xcb-atom
 
+HOSTNAME_pc     := 1
+HOSTNAME_laptop := 2
+HOSTNAME := $(HOSTNAME_$(shell uname -n))
+ifeq ($(HOSTNAME),)
+$(error Unknown host: $(shell uname -n))
+endif
+
 PREFIX := /usr/local
 CFLAGS := -Ofast -I. -I$(INC_DIR) -std=c99
 CFLAGS += -DBINARY=\"$(BIN)\" -D_POSIX_C_SOURCE=200809L
 CFLAGS += -Wall -Wpedantic -Wextra -Wswitch-enum
 CFLAGS += $(shell pkg-config --cflags $(LIBS))
+CFLAGS += -DHOSTNAME=$(HOSTNAME) -DPC=$(HOSTNAME_pc) -DLAPTOP=$(HOSTNAME_laptop)
 LDLIBS := $(shell pkg-config --libs $(LIBS))
 
 SRCS := $(wildcard $(SRC_DIR)/*.c)
